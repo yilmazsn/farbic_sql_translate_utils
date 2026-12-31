@@ -1,0 +1,17 @@
+{
+  "name": "DS_OnPrem_Reference",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "LS_OnPrem_SQL",
+      "type": "LinkedServiceReference"
+    },
+    "annotations": [],
+    "type": "SqlServerTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": "ref",
+      "table": "Countries"
+    }
+  },
+  "type": "Microsoft.Synapse/workspaces/datasets"
+}

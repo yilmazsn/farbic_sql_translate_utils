@@ -1,0 +1,69 @@
+{
+  "name": "PL_Archive_Files",
+  "properties": {
+    "activities": [
+      {
+        "name": "List Landed Files",
+        "type": "GetMetadata",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "dataset": {
+            "referenceName": "DS_ADLS_Binary",
+            "type": "DatasetReference",
+            "parameters": { "path": { "value": "@pipeline().parameters.sourcePath", "type": "Expression" } }
+          },
+          "fieldList": [ "childItems" ],
+          "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": true },
+          "formatSettings": { "type": "BinaryReadSettings" }
+        }
+      },
+      {
+        "name": "Copy To Archive",
+        "type": "Copy",
+        "dependsOn": [ { "activity": "List Landed Files", "dependencyConditions": [ "Succeeded" ] } ],
+        "policy": { "timeout": "0.02:00:00", "retry": 0, "retryIntervalInSeconds": 30, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "typeProperties": {
+          "source": { "type": "BinarySource", "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": true } },
+          "sink": { "type": "BinarySink", "storeSettings": { "type": "AzureBlobFSWriteSettings" } },
+          "enableStaging": false
+        },
+        "inputs": [ { "referenceName": "DS_ADLS_Binary", "type": "DatasetReference", "parameters": { "path": { "value": "@pipeline().parameters.sourcePath", "type": "Expression" } } } ],
+        "outputs": [ { "referenceName": "DS_ADLS_Binary", "type": "DatasetReference", "parameters": { "path": "archive/hybrids" } } ]
+      },
+      {
+        "name": "Delete Landed Files",
+        "type": "Delete",
+        "dependsOn": [ { "activity": "Copy To Archive", "dependencyConditions": [ "Succeeded" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "dataset": {
+            "referenceName": "DS_ADLS_Binary",
+            "type": "DatasetReference",
+            "parameters": { "path": { "value": "@pipeline().parameters.sourcePath", "type": "Expression" } }
+          },
+          "enableLogging": true,
+          "logStorageSettings": {
+            "linkedServiceName": { "referenceName": "LS_ADLS_Raw", "type": "LinkedServiceReference" },
+            "path": "logs/delete"
+          },
+          "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": true }
+        }
+      },
+      {
+        "name": "Wait Before Exit",
+        "type": "Wait",
+        "dependsOn": [ { "activity": "Delete Landed Files", "dependencyConditions": [ "Completed" ] } ],
+        "userProperties": [],
+        "typeProperties": { "waitTimeInSeconds": 5 }
+      }
+    ],
+    "parameters": {
+      "sourcePath": { "type": "string" }
+    },
+    "folder": { "name": "Hybrids/Housekeeping" },
+    "annotations": []
+  },
+  "type": "Microsoft.Synapse/workspaces/pipelines"
+}

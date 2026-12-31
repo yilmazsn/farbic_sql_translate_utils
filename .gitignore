@@ -1,5 +1,6 @@
 __pycache__/
 .pytest_cache/
 reports/
+reports_pipelines/
 out_*/
 *.pyc

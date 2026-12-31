@@ -1,0 +1,2 @@
+# One Synapse pipeline name per line. Child pipelines called through Execute Pipeline are added automatically.
+PL_Master_Hybrids

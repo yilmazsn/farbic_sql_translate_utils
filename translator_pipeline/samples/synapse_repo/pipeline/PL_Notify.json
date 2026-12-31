@@ -1,0 +1,37 @@
+{
+  "name": "PL_Notify",
+  "properties": {
+    "activities": [
+      {
+        "name": "Post To Logic App",
+        "type": "WebActivity",
+        "dependsOn": [],
+        "policy": { "timeout": "0.00:10:00", "retry": 2, "retryIntervalInSeconds": 30, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "typeProperties": {
+          "url": "https://prod-01.uksouth.logic.azure.com/workflows/abc123/triggers/manual/paths/invoke?api-version=2016-10-01",
+          "method": "POST",
+          "headers": { "Content-Type": "application/json" },
+          "body": { "value": "@json(concat('{\"message\":\"', pipeline().parameters.message, '\"}'))", "type": "Expression" }
+        }
+      },
+      {
+        "name": "Call Synapse REST",
+        "type": "WebActivity",
+        "dependsOn": [ { "activity": "Post To Logic App", "dependencyConditions": [ "Succeeded" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "url": { "value": "@concat('https://syn-hybrids-prod.dev.azuresynapse.net/pipelines/', pipeline().Pipeline, '?api-version=2020-12-01')", "type": "Expression" },
+          "method": "GET",
+          "authentication": { "type": "MSI", "resource": "https://dev.azuresynapse.net/" }
+        }
+      }
+    ],
+    "parameters": {
+      "message": { "type": "string", "defaultValue": "" }
+    },
+    "folder": { "name": "Shared" },
+    "annotations": []
+  },
+  "type": "Microsoft.Synapse/workspaces/pipelines"
+}

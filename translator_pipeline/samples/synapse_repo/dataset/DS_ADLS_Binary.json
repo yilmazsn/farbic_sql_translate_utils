@@ -1,0 +1,22 @@
+{
+  "name": "DS_ADLS_Binary",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "LS_ADLS_Raw",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "path": { "type": "string" }
+    },
+    "annotations": [],
+    "type": "Binary",
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "folderPath": { "value": "@{dataset().path}/@{formatDateTime(utcnow(),'yyyyMMdd')}", "type": "Expression" },
+        "fileSystem": "archive"
+      }
+    }
+  },
+  "type": "Microsoft.Synapse/workspaces/datasets"
+}

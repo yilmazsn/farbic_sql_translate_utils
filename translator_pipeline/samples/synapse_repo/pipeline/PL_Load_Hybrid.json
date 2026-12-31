@@ -1,0 +1,173 @@
+{
+  "name": "PL_Load_Hybrid",
+  "properties": {
+    "description": "Loads one hybrid: landing CSV -> staging table, runs the hybrid SQL, archives files.",
+    "activities": [
+      {
+        "name": "Truncate Stage",
+        "type": "Script",
+        "dependsOn": [],
+        "policy": { "timeout": "0.00:30:00", "retry": 0, "retryIntervalInSeconds": 30, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "linkedServiceName": { "referenceName": "LS_SynapseDW", "type": "LinkedServiceReference" },
+        "typeProperties": {
+          "scripts": [
+            { "type": "NonQuery", "text": { "value": "@concat('TRUNCATE TABLE stg.', pipeline().parameters.hybridName)", "type": "Expression" } }
+          ],
+          "scriptBlockExecutionTimeout": "02:00:00"
+        }
+      },
+      {
+        "name": "Copy CSV To Stage",
+        "type": "Copy",
+        "dependsOn": [ { "activity": "Truncate Stage", "dependencyConditions": [ "Succeeded" ] } ],
+        "policy": { "timeout": "0.12:00:00", "retry": 2, "retryIntervalInSeconds": 60, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource",
+            "storeSettings": { "type": "AzureBlobFSReadSettings", "recursive": true, "wildcardFileName": "*.csv", "enablePartitionDiscovery": false },
+            "formatSettings": { "type": "DelimitedTextReadSettings" }
+          },
+          "sink": {
+            "type": "SqlDWSink",
+            "allowPolyBase": true,
+            "polyBaseSettings": { "rejectValue": 0, "rejectType": "value", "useTypeDefault": true },
+            "preCopyScript": null,
+            "tableOption": "none"
+          },
+          "enableStaging": true,
+          "stagingSettings": {
+            "linkedServiceName": { "referenceName": "syn-hybrids-prod-WorkspaceDefaultStorage", "type": "LinkedServiceReference" },
+            "path": "staging/polybase"
+          },
+          "translator": { "type": "TabularTranslator", "typeConversion": true, "typeConversionSettings": { "allowDataTruncation": true, "treatBooleanAsNumber": false } }
+        },
+        "inputs": [
+          {
+            "referenceName": "DS_ADLS_Csv",
+            "type": "DatasetReference",
+            "parameters": {
+              "folder": { "value": "@pipeline().parameters.hybridName", "type": "Expression" },
+              "fileName": { "value": "@concat(pipeline().parameters.hybridName, '_', pipeline().parameters.runDate, '.csv')", "type": "Expression" }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "DS_SqlDW_Table",
+            "type": "DatasetReference",
+            "parameters": {
+              "schemaName": "stg",
+              "tableName": { "value": "@pipeline().parameters.hybridName", "type": "Expression" }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Copy Reference Data",
+        "type": "Copy",
+        "dependsOn": [ { "activity": "Truncate Stage", "dependencyConditions": [ "Succeeded" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "source": { "type": "SqlServerSource", "queryTimeout": "02:00:00" },
+          "sink": { "type": "SqlDWSink", "allowCopyCommand": true, "tableOption": "autoCreate" }
+        },
+        "inputs": [ { "referenceName": "DS_OnPrem_Reference", "type": "DatasetReference" } ],
+        "outputs": [ { "referenceName": "DS_SqlDW_Table", "type": "DatasetReference", "parameters": { "schemaName": "ref", "tableName": "Countries" } } ]
+      },
+      {
+        "name": "Run Hybrid SQL",
+        "type": "SqlPoolStoredProcedure",
+        "dependsOn": [
+          { "activity": "Copy CSV To Stage", "dependencyConditions": [ "Succeeded" ] },
+          { "activity": "Copy Reference Data", "dependencyConditions": [ "Succeeded" ] }
+        ],
+        "userProperties": [],
+        "sqlPool": { "referenceName": "dwpool", "type": "SqlPoolReference" },
+        "typeProperties": {
+          "storedProcedureName": "[hyb].[usp_run_hybrid]",
+          "storedProcedureParameters": {
+            "HybridName": { "value": { "value": "@pipeline().parameters.hybridName", "type": "Expression" }, "type": "String" }
+          }
+        }
+      },
+      {
+        "name": "Enrich With Spark",
+        "type": "SynapseNotebook",
+        "dependsOn": [ { "activity": "Run Hybrid SQL", "dependencyConditions": [ "Succeeded" ] } ],
+        "policy": { "timeout": "0.04:00:00", "retry": 0, "retryIntervalInSeconds": 30, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "typeProperties": {
+          "notebook": { "referenceName": "NB_Hybrid_Enrich", "type": "NotebookReference" },
+          "parameters": {
+            "hybrid": { "value": { "value": "@pipeline().parameters.hybridName", "type": "Expression" }, "type": "string" }
+          },
+          "snapshot": true,
+          "sparkPool": { "referenceName": "sparkpool01", "type": "BigDataPoolReference" },
+          "executorSize": "Small",
+          "driverSize": "Small",
+          "numExecutors": 2
+        }
+      },
+      {
+        "name": "Route By Hybrid Type",
+        "type": "Switch",
+        "dependsOn": [ { "activity": "Enrich With Spark", "dependencyConditions": [ "Succeeded" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "on": { "value": "@pipeline().parameters.hybridType", "type": "Expression" },
+          "cases": [
+            {
+              "value": "spark",
+              "activities": [
+                {
+                  "name": "Run Spark Aggregation",
+                  "type": "SparkJob",
+                  "dependsOn": [],
+                  "userProperties": [],
+                  "typeProperties": {
+                    "sparkJob": { "referenceName": "SJ_Hybrid_Aggregate", "type": "SparkJobDefinitionReference" },
+                    "args": [ "--hybrid", "all" ],
+                    "targetBigDataPool": { "referenceName": "sparkpool01", "type": "BigDataPoolReference" }
+                  }
+                }
+              ]
+            }
+          ],
+          "defaultActivities": [
+            {
+              "name": "Archive Files",
+              "type": "ExecutePipeline",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "pipeline": { "referenceName": "PL_Archive_Files", "type": "PipelineReference" },
+                "waitOnCompletion": true,
+                "parameters": { "sourcePath": { "value": "@concat('landing/', pipeline().parameters.hybridName)", "type": "Expression" } }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Fail On Error",
+        "type": "Fail",
+        "dependsOn": [ { "activity": "Run Hybrid SQL", "dependencyConditions": [ "Failed" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "message": { "value": "@concat('Hybrid ', pipeline().parameters.hybridName, ' failed')", "type": "Expression" },
+          "errorCode": "500"
+        }
+      }
+    ],
+    "parameters": {
+      "hybridName": { "type": "string" },
+      "runDate": { "type": "string" },
+      "hybridType": { "type": "string", "defaultValue": "sql" }
+    },
+    "folder": { "name": "Hybrids/Load" },
+    "annotations": []
+  },
+  "type": "Microsoft.Synapse/workspaces/pipelines"
+}

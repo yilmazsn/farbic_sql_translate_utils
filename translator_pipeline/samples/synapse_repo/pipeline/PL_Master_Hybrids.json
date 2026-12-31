@@ -1,0 +1,113 @@
+{
+  "name": "PL_Master_Hybrids",
+  "properties": {
+    "description": "Master orchestration: loads every hybrid, then publishes and notifies.",
+    "activities": [
+      {
+        "name": "Get Hybrid List",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": { "timeout": "0.01:00:00", "retry": 1, "retryIntervalInSeconds": 30, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "typeProperties": {
+          "source": {
+            "type": "SqlDWSource",
+            "sqlReaderQuery": "SELECT HybridName FROM ctl.Hybrids WHERE IsActive = 1",
+            "queryTimeout": "02:00:00",
+            "partitionOption": "None"
+          },
+          "dataset": {
+            "referenceName": "DS_SqlDW_Table",
+            "type": "DatasetReference",
+            "parameters": { "schemaName": "ctl", "tableName": "Hybrids" }
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "For Each Hybrid",
+        "type": "ForEach",
+        "dependsOn": [ { "activity": "Get Hybrid List", "dependencyConditions": [ "Succeeded" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "items": { "value": "@activity('Get Hybrid List').output.value", "type": "Expression" },
+          "isSequential": false,
+          "batchCount": 4,
+          "activities": [
+            {
+              "name": "Run Hybrid Load",
+              "type": "ExecutePipeline",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "pipeline": { "referenceName": "PL_Load_Hybrid", "type": "PipelineReference" },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "hybridName": { "value": "@item().HybridName", "type": "Expression" },
+                  "runDate": { "value": "@pipeline().parameters.runDate", "type": "Expression" }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "Publish Results",
+        "type": "SqlPoolStoredProcedure",
+        "dependsOn": [ { "activity": "For Each Hybrid", "dependencyConditions": [ "Succeeded" ] } ],
+        "policy": { "timeout": "0.02:00:00", "retry": 0, "retryIntervalInSeconds": 30, "secureOutput": false, "secureInput": false },
+        "userProperties": [],
+        "sqlPool": { "referenceName": "dwpool", "type": "SqlPoolReference" },
+        "typeProperties": {
+          "storedProcedureName": "[ctl].[usp_publish_hybrids]",
+          "storedProcedureParameters": {
+            "RunDate": { "value": { "value": "@pipeline().parameters.runDate", "type": "Expression" }, "type": "DateTime" }
+          }
+        }
+      },
+      {
+        "name": "Any Failures",
+        "type": "IfCondition",
+        "dependsOn": [ { "activity": "For Each Hybrid", "dependencyConditions": [ "Completed" ] } ],
+        "userProperties": [],
+        "typeProperties": {
+          "expression": { "value": "@equals(activity('For Each Hybrid').status, 'Failed')", "type": "Expression" },
+          "ifTrueActivities": [
+            {
+              "name": "Notify Failure",
+              "type": "ExecutePipeline",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": {
+                "pipeline": { "referenceName": "PL_Notify", "type": "PipelineReference" },
+                "waitOnCompletion": true,
+                "parameters": {
+                  "message": { "value": "@concat('Hybrid load failed in ', pipeline().DataFactory, ' run ', pipeline().RunId)", "type": "Expression" }
+                }
+              }
+            }
+          ],
+          "ifFalseActivities": [
+            {
+              "name": "Set Status OK",
+              "type": "SetVariable",
+              "dependsOn": [],
+              "userProperties": [],
+              "typeProperties": { "variableName": "status", "value": "OK" }
+            }
+          ]
+        }
+      }
+    ],
+    "parameters": {
+      "runDate": { "type": "string", "defaultValue": "@utcnow()" }
+    },
+    "variables": {
+      "status": { "type": "String", "defaultValue": "Unknown" }
+    },
+    "folder": { "name": "Hybrids/Orchestration" },
+    "annotations": [],
+    "lastPublishTime": "2025-11-02T10:15:00Z"
+  },
+  "type": "Microsoft.Synapse/workspaces/pipelines"
+}

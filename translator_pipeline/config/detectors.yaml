@@ -1,0 +1,45 @@
+# Detect-only patterns, matched against every string value of the translated pipeline.
+# severity: review | manual | info
+
+detectors:
+  - id: X01
+    name: pipeline().DataFactory
+    pattern: 'pipeline\(\)\.DataFactory'
+    severity: review
+    message: "In Synapse this returns the workspace name. Check what it returns in Fabric before using it in paths, logging or lookups."
+
+  - id: X02
+    name: pipeline().Pipeline
+    pattern: 'pipeline\(\)\.Pipeline\b'
+    severity: manual
+    message: "Listed as not supported by Microsoft's pipeline upgrade tooling. Replace it with a supported system variable and test."
+
+  - id: X03
+    name: Global parameters
+    pattern: 'pipeline\(\)\.globalParameters'
+    severity: manual
+    message: "Global parameters are not supported in Fabric. Use pipeline parameters or a variable library."
+
+  - id: X04
+    name: Synapse endpoint
+    pattern: '\.(?:dev|sql)\.azuresynapse\.net|-ondemand\.sql\.azuresynapse\.net'
+    severity: review
+    message: "Synapse endpoint URL. Point it at the Fabric equivalent (for example the Warehouse SQL endpoint or Fabric REST API)."
+
+  - id: X05
+    name: linkedService() expression
+    pattern: 'linkedService\(\)'
+    severity: review
+    message: "Linked service parameters do not exist on Fabric connections."
+
+  - id: X06
+    name: Unresolved dataset()
+    pattern: 'dataset\(\)'
+    severity: manual
+    message: "A dataset() reference was not substituted during dataset inlining."
+
+  - id: X07
+    name: Trigger system variables
+    pattern: 'trigger\(\)\.'
+    severity: info
+    message: "Trigger metadata differs for Fabric schedules and event triggers; verify the values used."

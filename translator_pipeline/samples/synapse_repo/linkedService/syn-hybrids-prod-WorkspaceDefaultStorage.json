@@ -1,0 +1,14 @@
+{
+  "name": "syn-hybrids-prod-WorkspaceDefaultStorage",
+  "type": "Microsoft.Synapse/workspaces/linkedservices",
+  "properties": {
+    "type": "AzureBlobFS",
+    "typeProperties": {
+      "url": "https://stsynhybridsprod.dfs.core.windows.net"
+    },
+    "connectVia": {
+      "referenceName": "AutoResolveIntegrationRuntime",
+      "type": "IntegrationRuntimeReference"
+    }
+  }
+}

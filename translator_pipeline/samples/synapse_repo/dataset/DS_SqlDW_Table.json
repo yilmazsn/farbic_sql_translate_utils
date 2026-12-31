@@ -1,0 +1,21 @@
+{
+  "name": "DS_SqlDW_Table",
+  "properties": {
+    "linkedServiceName": {
+      "referenceName": "LS_SynapseDW",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "schemaName": { "type": "string", "defaultValue": "dbo" },
+      "tableName": { "type": "string" }
+    },
+    "annotations": [],
+    "type": "AzureSqlDWTable",
+    "schema": [],
+    "typeProperties": {
+      "schema": { "value": "@dataset().schemaName", "type": "Expression" },
+      "table": { "value": "@dataset().tableName", "type": "Expression" }
+    }
+  },
+  "type": "Microsoft.Synapse/workspaces/datasets"
+}

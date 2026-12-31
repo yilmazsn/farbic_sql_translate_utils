@@ -1,0 +1,15 @@
+{
+  "name": "LS_OnPrem_SQL",
+  "type": "Microsoft.Synapse/workspaces/linkedservices",
+  "properties": {
+    "annotations": [],
+    "type": "SqlServer",
+    "typeProperties": {
+      "connectionString": "Integrated Security=False;Data Source=sqlonprem01;Initial Catalog=Reference"
+    },
+    "connectVia": {
+      "referenceName": "SHIR-OnPrem",
+      "type": "IntegrationRuntimeReference"
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Synapse → Fabric Warehouse SQL Translator
 
+> The repository also contains a Synapse → Fabric **pipeline** translator. See [translator_pipeline/README.md](translator_pipeline/README.md).
+
 A command-line Python tool that translates the SQL scripts in the hybrid repositories from Azure Synapse Dedicated SQL pool syntax to Microsoft Fabric Data Warehouse syntax.
 
 The tool only changes the SQL inside each `.sql` file. Folder structure, file names, encoding and line endings stay the same. Every change, and every construct that needs a human decision, is listed in a report.
