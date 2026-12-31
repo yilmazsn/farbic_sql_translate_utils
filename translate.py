@@ -36,7 +36,10 @@ def main(argv=None):
     settings = load_settings(args.config)
     translator = Translator(settings, load_detectors(args.detectors))
     mode = "mirror -> %s" % args.out if args.out else ("in-place" if args.in_place else "dry run (no SQL written)")
-    rows, stats = run(args.src, args.out, args.in_place, translator, args.only, not args.no_copy_other)
+    try:
+        rows, stats = run(args.src, args.out, args.in_place, translator, args.only, not args.no_copy_other)
+    except ValueError as exc:
+        ap.error(str(exc))
     csv_path, md_path = write_reports(rows, stats, args.report_dir, mode, os.path.abspath(args.src))
 
     print("Mode           : %s" % mode)
