@@ -1,0 +1,69 @@
+# Detect-only patterns. Matched against code only (comments/strings/quoted identifiers masked).
+# severity: review | info | manual. Use __COLLATION__ to refer to the configured collation.
+
+detectors:
+  - id: D01
+    name: HASHBYTES
+    pattern: '\bHASHBYTES\s*\('
+    severity: review
+    message: "HASHBYTES result changes if the input moves from UTF-16 (NVARCHAR) to UTF-8 (VARCHAR). Preserve byte representation, separators and NULL handling; compare old/new hashes."
+
+  - id: D02
+    name: Dynamic SQL
+    pattern: '\bEXEC(?:UTE)?\s*\(|\bsp_executesql\b'
+    severity: review
+    message: "Dynamic SQL: the string body is not translated automatically. Check it for Fabric-incompatible constructs."
+
+  - id: D03
+    name: STRING_AGG
+    pattern: '\bSTRING_AGG\s*\('
+    severity: info
+    message: "STRING_AGG: preserve MAX casts, separator, ordering and NULL behaviour; validate target type and byte capacity if materialized."
+
+  - id: D04
+    name: Date format / culture
+    pattern: '\bSET\s+(?:DATEFORMAT|LANGUAGE|DATEFIRST)\b'
+    severity: review
+    message: "Session date-format/culture setting. Use explicit CONVERT styles where the input contract is known; do not guess day/month order."
+
+  - id: D05
+    name: Explicit COLLATE
+    pattern: '\bCOLLATE\s+(?!__COLLATION__)'
+    severity: info
+    message: "Explicit COLLATE. Expression-level comparison can stay; for stored output choose a supported storage collation and verify case/accent/binary behaviour."
+
+  - id: D06
+    name: APPLY / TVF
+    pattern: '\b(?:CROSS|OUTER)\s+APPLY\b'
+    severity: info
+    message: "APPLY with table-valued function: deploy the verified function first; check parameter defaults, outputs and NULL behaviour."
+
+  - id: D07
+    name: Helper procedure call
+    pattern: '\bEXEC(?:UTE)?\s+(?!sp_executesql\b)[\w@#$]+\.[\w@#$]+'
+    severity: info
+    message: "Shared helper procedure call: keep only with a compatible helper behind it; verify signature and failure behaviour."
+
+  - id: D08
+    name: DATETIMEOFFSET
+    pattern: '\bDATETIMEOFFSET\b'
+    severity: manual
+    message: "DATETIMEOFFSET not supported for storage as-is. Decide the representation (e.g. DATETIME2(6) UTC + offset minutes SMALLINT); loader must compute both."
+
+  - id: D09
+    name: IDENTITY
+    pattern: '(?<![@\w])IDENTITY\s*\('
+    severity: review
+    message: "IDENTITY column: check Fabric support and key preservation (e.g. BIGINT IDENTITY) and dependent columns/writers."
+
+  - id: D10
+    name: Rename object
+    pattern: '\bRENAME\s+OBJECT\b|\bsp_rename\b'
+    severity: review
+    message: "RENAME OBJECT / sp_rename: verify equivalent support in Fabric Warehouse."
+
+  - id: D11
+    name: CREATE INDEX
+    pattern: '\bCREATE\s+(?:(?:UNIQUE|CLUSTERED|NONCLUSTERED|COLUMNSTORE)\s+)*INDEX\b'
+    severity: review
+    message: "CREATE INDEX: Fabric manages indexing; remove or replace."

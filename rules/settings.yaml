@@ -1,0 +1,26 @@
+# Translation settings. Edit values here; no code change needed.
+
+datetime2_precision: 6        # DATETIME2(n) target precision (0-6 allowed in Fabric)
+time_precision: 6             # TIME(n) target precision
+smalldatetime_precision: 0    # SMALLDATETIME -> DATETIME2(n); findings example uses 0 (minute grain)
+
+nvarchar:
+  multiplier: 2               # VARCHAR length = NVARCHAR length * multiplier
+  max_varchar_bytes: 8000     # above this the type becomes VARCHAR(MAX)
+  collation: Latin1_General_100_BIN2_UTF8
+  append_collation: true      # add COLLATE <collation> to converted columns / casts
+
+rules:
+  enabled:
+    R01: true   # remove DISTRIBUTION
+    R02: true   # remove CLUSTERED COLUMNSTORE INDEX / HEAP
+    R03: true   # remove physical PARTITION
+    R04: true   # DATETIME / SMALLDATETIME -> DATETIME2
+    R05: true   # DATETIME2 / TIME precision
+    R06: true   # TINYINT -> SMALLINT
+    R07: true   # NVARCHAR/NCHAR -> VARCHAR/CHAR (UTF-8)
+    R08: true   # remove column DEFAULT constraints
+    R09: true   # comment out multi-column statistics
+    R10: true   # note inferred-schema tables (CTAS, SELECT INTO)
+    R99: true   # report leftover type usages
+    detectors: true
